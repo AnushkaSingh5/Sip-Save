@@ -101,11 +101,26 @@ const PlaceCard = ({ place, onDirections, isFavorited, onFavoriteChange }: Place
   const fetchUnsplashImages = async () => {
     setLoading(true);
     try {
-      const searchQuery = place.type === 'Cafe' ? 'cafe interior' : 
-                         place.type === 'Restaurant' ? 'restaurant interior' :
-                         place.type === 'Fast Food' ? 'fast food restaurant' : 'coffee shop';
+      // Create unique search queries based on place name and type for variety
+      const baseQueries = [
+        place.type === 'Cafe' ? 'cafe interior' : 
+        place.type === 'Restaurant' ? 'restaurant interior' :
+        place.type === 'Fast Food' ? 'fast food restaurant' : 'coffee shop',
+        
+        place.type === 'Cafe' ? 'coffee shop atmosphere' : 
+        place.type === 'Restaurant' ? 'restaurant dining' :
+        place.type === 'Fast Food' ? 'fast food counter' : 'cafe ambiance',
+        
+        place.type === 'Cafe' ? 'cafe decor' : 
+        place.type === 'Restaurant' ? 'restaurant kitchen' :
+        place.type === 'Fast Food' ? 'fast food interior' : 'coffee beans'
+      ];
       
-      const images = await getUnsplashImages(searchQuery, 3);
+      // Use place ID to ensure consistent but different images for each place
+      const seedIndex = parseInt(place.id.toString().slice(-1)) || 0;
+      const selectedQuery = baseQueries[seedIndex % baseQueries.length];
+      
+      const images = await getUnsplashImages(selectedQuery, 3);
       setPlaceImages(images);
     } catch (error) {
       console.error('Error fetching images:', error);
@@ -121,31 +136,40 @@ const PlaceCard = ({ place, onDirections, isFavorited, onFavoriteChange }: Place
 
   const handleShare = async () => {
     const shareText = `${place.name} - ${place.type}${place.address ? ` at ${place.address}` : ''}`;
+    const shareUrl = `https://www.google.com/maps/search/?api=1&query=${place.lat},${place.lon}`;
     
     if (navigator.share) {
       try {
         await navigator.share({
           title: `Check out ${place.name}!`,
           text: shareText,
-          url: `https://www.google.com/maps/search/?api=1&query=${place.lat},${place.lon}`,
+          url: shareUrl,
         });
         toast({
           title: "Shared successfully!",
           description: "Thanks for sharing this place",
         });
-      } catch (error) {
-        if (error instanceof Error && error.name !== 'AbortError') {
+      } catch (error: any) {
+        if (error.name !== 'AbortError') {
           // Fallback to clipboard
-          await navigator.clipboard.writeText(shareText);
-          toast({
-            title: "Copied to clipboard!",
-            description: "Share text copied to your clipboard",
-          });
+          try {
+            await navigator.clipboard.writeText(`${shareText} - ${shareUrl}`);
+            toast({
+              title: "Copied to clipboard!",
+              description: "Share text copied to your clipboard",
+            });
+          } catch (clipboardError) {
+            toast({
+              title: "Share failed",
+              description: "Unable to share or copy to clipboard",
+              variant: "destructive",
+            });
+          }
         }
       }
     } else {
       try {
-        await navigator.clipboard.writeText(shareText);
+        await navigator.clipboard.writeText(`${shareText} - ${shareUrl}`);
         toast({
           title: "Copied to clipboard!",
           description: "Share text copied to your clipboard",
