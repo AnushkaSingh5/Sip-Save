@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Heart, Navigation, Star, Phone, Clock, Globe, Share2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
+import { getUnsplashImages } from '@/utils/unsplash';
 
 interface Place {
   id: string | number;
@@ -28,6 +29,8 @@ interface PlaceCardProps {
 const PlaceCard = ({ place, onDirections, isFavorited, onFavoriteChange }: PlaceCardProps) => {
   const [favoriting, setFavoriting] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
+  const [placeImages, setPlaceImages] = useState<string[]>([]);
+  const [loading, setLoading] = useState(false);
   const { user } = useAuth();
   const { toast } = useToast();
 
@@ -95,42 +98,77 @@ const PlaceCard = ({ place, onDirections, isFavorited, onFavoriteChange }: Place
     }
   };
 
+  const fetchUnsplashImages = async () => {
+    setLoading(true);
+    try {
+      const searchQuery = place.type === 'Cafe' ? 'cafe interior' : 
+                         place.type === 'Restaurant' ? 'restaurant interior' :
+                         place.type === 'Fast Food' ? 'fast food restaurant' : 'coffee shop';
+      
+      const images = await getUnsplashImages(searchQuery, 3);
+      setPlaceImages(images);
+    } catch (error) {
+      console.error('Error fetching images:', error);
+      setPlaceImages([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchUnsplashImages();
+  }, [place.id]);
+
   const handleShare = async () => {
+    const shareText = `${place.name} - ${place.type}${place.address ? ` at ${place.address}` : ''}`;
+    
     if (navigator.share) {
       try {
         await navigator.share({
           title: `Check out ${place.name}!`,
-          text: `I found this amazing ${place.type.toLowerCase()} on Pink Cafe Crawl: ${place.name}`,
-          url: window.location.href,
+          text: shareText,
+          url: `https://www.google.com/maps/search/?api=1&query=${place.lat},${place.lon}`,
+        });
+        toast({
+          title: "Shared successfully!",
+          description: "Thanks for sharing this place",
         });
       } catch (error) {
-        // Fallback to clipboard
-        navigator.clipboard.writeText(`Check out ${place.name} - ${place.address || 'Amazing place!'}`);
-        toast({
-          title: "Copied to clipboard!",
-          description: "Share link copied to your clipboard",
-        });
+        if (error instanceof Error && error.name !== 'AbortError') {
+          // Fallback to clipboard
+          await navigator.clipboard.writeText(shareText);
+          toast({
+            title: "Copied to clipboard!",
+            description: "Share text copied to your clipboard",
+          });
+        }
       }
     } else {
-      navigator.clipboard.writeText(`Check out ${place.name} - ${place.address || 'Amazing place!'}`);
-      toast({
-        title: "Copied to clipboard!",
-        description: "Share text copied to your clipboard",
-      });
+      try {
+        await navigator.clipboard.writeText(shareText);
+        toast({
+          title: "Copied to clipboard!",
+          description: "Share text copied to your clipboard",
+        });
+      } catch (error) {
+        toast({
+          title: "Unable to share",
+          description: "Sharing is not supported on this device",
+          variant: "destructive",
+        });
+      }
     }
   };
 
-  // Mock data for enhanced details
-  const placeImages = [
-    "https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=400&h=300&fit=crop",
-    "https://images.unsplash.com/photo-1559329007-40df8a9345d8?w=400&h=300&fit=crop",
-    "https://images.unsplash.com/photo-1521017432531-fbd92d768814?w=400&h=300&fit=crop"
-  ];
-
-  const businessHours = place.tags?.opening_hours || "Mon-Sun: 8:00 AM - 10:00 PM";
-  const phoneNumber = place.tags?.phone || "+1 (555) 123-4567";
-  const website = place.tags?.website || "www.example.com";
-  const rating = Math.floor(Math.random() * 2) + 4; // Random rating between 4-5
+  // Extract real data from OSM tags
+  const businessHours = place.tags?.opening_hours || "Not available";
+  const phoneNumber = place.tags?.phone || "Not available";
+  const website = place.tags?.website || place.tags?.['contact:website'] || "Not available";
+  const email = place.tags?.email || place.tags?.['contact:email'] || "Not available";
+  const cuisine = place.tags?.cuisine || "Not specified";
+  const takeaway = place.tags?.takeaway || "Not specified";
+  const wifi = place.tags?.wifi || place.tags?.internet_access || "Not specified";
+  const rating = place.tags?.['stars'] || "Not rated";
 
   return (
     <Card className="w-full hover:shadow-xl transition-all duration-300 border-2 border-pink-200/50 bg-gradient-to-br from-card to-card/80 animate-fade-in group">
@@ -144,21 +182,19 @@ const PlaceCard = ({ place, onDirections, isFavorited, onFavoriteChange }: Place
               <Badge variant="secondary" className="bg-gradient-to-r from-primary/10 to-purple-500/10 text-primary">
                 {place.type}
               </Badge>
-              <div className="flex items-center gap-1">
-                {[...Array(5)].map((_, i) => (
-                  <Star
-                    key={i}
-                    className={`h-3 w-3 ${
-                      i < rating 
-                        ? 'text-yellow-400 fill-current' 
-                        : 'text-gray-300'
-                    }`}
-                  />
-                ))}
-                <span className="text-xs text-muted-foreground ml-1">
-                  {rating}.{Math.floor(Math.random() * 10)}
-                </span>
-              </div>
+              {cuisine !== "Not specified" && (
+                <Badge variant="outline" className="text-xs">
+                  {cuisine}
+                </Badge>
+              )}
+              {rating !== "Not rated" && (
+                <div className="flex items-center gap-1">
+                  <Star className="h-3 w-3 text-yellow-400 fill-current" />
+                  <span className="text-xs text-muted-foreground">
+                    {rating}
+                  </span>
+                </div>
+              )}
             </div>
           </div>
           
@@ -207,21 +243,30 @@ const PlaceCard = ({ place, onDirections, isFavorited, onFavoriteChange }: Place
         )}
 
         {/* Image Gallery */}
-        <div className="grid grid-cols-3 gap-2 mt-3">
-          {placeImages.map((img, index) => (
-            <div 
-              key={index} 
-              className="relative aspect-square rounded-lg overflow-hidden bg-gray-100 hover:scale-105 transition-transform duration-200 cursor-pointer"
-            >
-              <img 
-                src={img} 
-                alt={`${place.name} ${index + 1}`}
-                className="w-full h-full object-cover"
-                loading="lazy"
-              />
-            </div>
-          ))}
-        </div>
+        {placeImages.length > 0 && (
+          <div className="grid grid-cols-3 gap-2 mt-3">
+            {placeImages.map((img, index) => (
+              <div 
+                key={index} 
+                className="relative aspect-square rounded-lg overflow-hidden bg-gray-100 hover:scale-105 transition-transform duration-200 cursor-pointer"
+              >
+                <img 
+                  src={img} 
+                  alt={`${place.name} ${index + 1}`}
+                  className="w-full h-full object-cover"
+                  loading="lazy"
+                />
+              </div>
+            ))}
+          </div>
+        )}
+        {loading && (
+          <div className="grid grid-cols-3 gap-2 mt-3">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="aspect-square rounded-lg bg-gray-200 animate-pulse" />
+            ))}
+          </div>
+        )}
 
         {/* Enhanced Details Toggle */}
         <Button
@@ -235,18 +280,52 @@ const PlaceCard = ({ place, onDirections, isFavorited, onFavoriteChange }: Place
 
         {showDetails && (
           <div className="space-y-2 p-3 bg-gradient-to-r from-pink-50/50 to-purple-50/50 rounded-lg border border-pink-200/30 animate-fade-in">
-            <div className="flex items-center gap-2 text-sm">
-              <Phone className="h-4 w-4 text-primary" />
-              <span className="text-muted-foreground">{phoneNumber}</span>
-            </div>
+            {phoneNumber !== "Not available" && (
+              <div className="flex items-center gap-2 text-sm">
+                <Phone className="h-4 w-4 text-primary" />
+                <span className="text-muted-foreground">{phoneNumber}</span>
+              </div>
+            )}
             <div className="flex items-center gap-2 text-sm">
               <Clock className="h-4 w-4 text-primary" />
               <span className="text-muted-foreground">{businessHours}</span>
             </div>
-            <div className="flex items-center gap-2 text-sm">
-              <Globe className="h-4 w-4 text-primary" />
-              <span className="text-muted-foreground">{website}</span>
-            </div>
+            {website !== "Not available" && (
+              <div className="flex items-center gap-2 text-sm">
+                <Globe className="h-4 w-4 text-primary" />
+                <a 
+                  href={website.startsWith('http') ? website : `https://${website}`} 
+                  target="_blank" 
+                  rel="noopener noreferrer"
+                  className="text-primary hover:underline"
+                >
+                  {website}
+                </a>
+              </div>
+            )}
+            {email !== "Not available" && (
+              <div className="flex items-center gap-2 text-sm">
+                <span className="text-primary">@</span>
+                <a 
+                  href={`mailto:${email}`}
+                  className="text-primary hover:underline"
+                >
+                  {email}
+                </a>
+              </div>
+            )}
+            {wifi !== "Not specified" && (
+              <div className="flex items-center gap-2 text-sm">
+                <span className="text-primary">📶</span>
+                <span className="text-muted-foreground">WiFi: {wifi}</span>
+              </div>
+            )}
+            {takeaway !== "Not specified" && (
+              <div className="flex items-center gap-2 text-sm">
+                <span className="text-primary">🥡</span>
+                <span className="text-muted-foreground">Takeaway: {takeaway}</span>
+              </div>
+            )}
           </div>
         )}
 

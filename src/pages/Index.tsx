@@ -445,6 +445,7 @@ const Index = () => {
           center={searchCenter}
           onPlaceSelect={setSelectedPlace}
           userLocation={userLocation}
+          selectedPlace={selectedPlace}
         />
       </div>
     </div>

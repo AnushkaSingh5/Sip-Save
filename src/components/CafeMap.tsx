@@ -28,9 +28,10 @@ interface CafeMapProps {
   center: { lat: number; lon: number } | null;
   onPlaceSelect: (place: Place) => void;
   userLocation: { lat: number; lon: number } | null;
+  selectedPlace: Place | null;
 }
 
-const CafeMap = ({ places, center, onPlaceSelect, userLocation }: CafeMapProps) => {
+const CafeMap = ({ places, center, onPlaceSelect, userLocation, selectedPlace }: CafeMapProps) => {
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
   const markersLayerRef = useRef<L.LayerGroup | null>(null);
@@ -128,6 +129,13 @@ const CafeMap = ({ places, center, onPlaceSelect, userLocation }: CafeMapProps) 
       setShowingRoute(null);
     }
   };
+
+  // Show directions when selectedPlace changes
+  useEffect(() => {
+    if (selectedPlace && userLocation) {
+      showDirections(selectedPlace);
+    }
+  }, [selectedPlace, userLocation]);
 
   const clearRoute = () => {
     if (routeLayerRef.current) {
