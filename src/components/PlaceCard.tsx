@@ -101,24 +101,32 @@ const PlaceCard = ({ place, onDirections, isFavorited, onFavoriteChange }: Place
   const fetchUnsplashImages = async () => {
     setLoading(true);
     try {
-      // Create unique search queries based on place name and type for variety
-      const baseQueries = [
-        place.type === 'Cafe' ? 'cafe interior' : 
-        place.type === 'Restaurant' ? 'restaurant interior' :
-        place.type === 'Fast Food' ? 'fast food restaurant' : 'coffee shop',
-        
-        place.type === 'Cafe' ? 'coffee shop atmosphere' : 
-        place.type === 'Restaurant' ? 'restaurant dining' :
-        place.type === 'Fast Food' ? 'fast food counter' : 'cafe ambiance',
-        
-        place.type === 'Cafe' ? 'cafe decor' : 
-        place.type === 'Restaurant' ? 'restaurant kitchen' :
-        place.type === 'Fast Food' ? 'fast food interior' : 'coffee beans'
+      // Create unique search queries for each place using multiple approaches
+      const placeIdHash = place.id.toString();
+      const nameHash = place.name.toLowerCase().replace(/[^a-z0-9]/g, '');
+      
+      // Multiple query variations to ensure uniqueness
+      const queryVariations = [
+        `${place.type.toLowerCase()} interior design`,
+        `${place.type.toLowerCase()} atmosphere cozy`,
+        `${place.type.toLowerCase()} modern decor`,
+        `${place.type.toLowerCase()} vintage style`,
+        `${place.type.toLowerCase()} minimalist design`,
+        `coffee shop aesthetic`,
+        `restaurant ambiance lighting`,
+        `cafe seating area`,
+        `food service counter`,
+        `dining room elegant`
       ];
       
-      // Use place ID to ensure consistent but different images for each place
-      const seedIndex = parseInt(place.id.toString().slice(-1)) || 0;
-      const selectedQuery = baseQueries[seedIndex % baseQueries.length];
+      // Use both place ID and name to create unique index
+      const combinedHash = (placeIdHash + nameHash).split('').reduce((a, b) => {
+        a = ((a << 5) - a + b.charCodeAt(0)) & 0xffffffff;
+        return a < 0 ? a * -2 : a;
+      }, 0);
+      
+      const uniqueIndex = Math.abs(combinedHash) % queryVariations.length;
+      const selectedQuery = queryVariations[uniqueIndex];
       
       const images = await getUnsplashImages(selectedQuery, 3);
       setPlaceImages(images);
@@ -137,8 +145,10 @@ const PlaceCard = ({ place, onDirections, isFavorited, onFavoriteChange }: Place
   const handleShare = async () => {
     const shareText = `${place.name} - ${place.type}${place.address ? ` at ${place.address}` : ''}`;
     const shareUrl = `https://www.google.com/maps/search/?api=1&query=${place.lat},${place.lon}`;
+    const fullShareText = `${shareText}\n${shareUrl}`;
     
-    if (navigator.share) {
+    // Check if Web Share API is supported and available
+    if (navigator.share && navigator.canShare && navigator.canShare({ text: fullShareText })) {
       try {
         await navigator.share({
           title: `Check out ${place.name}!`,
@@ -146,40 +156,50 @@ const PlaceCard = ({ place, onDirections, isFavorited, onFavoriteChange }: Place
           url: shareUrl,
         });
         toast({
-          title: "Shared successfully!",
+          title: "✨ Shared successfully!",
           description: "Thanks for sharing this place",
         });
+        return;
       } catch (error: any) {
-        if (error.name !== 'AbortError') {
-          // Fallback to clipboard
-          try {
-            await navigator.clipboard.writeText(`${shareText} - ${shareUrl}`);
-            toast({
-              title: "Copied to clipboard!",
-              description: "Share text copied to your clipboard",
-            });
-          } catch (clipboardError) {
-            toast({
-              title: "Share failed",
-              description: "Unable to share or copy to clipboard",
-              variant: "destructive",
-            });
-          }
+        // If user cancelled, don't show error
+        if (error.name === 'AbortError') {
+          return;
         }
       }
-    } else {
+    }
+    
+    // Fallback to clipboard
+    try {
+      await navigator.clipboard.writeText(fullShareText);
+      toast({
+        title: "📋 Copied to clipboard!",
+        description: "Share text copied - you can paste it anywhere",
+      });
+    } catch (clipboardError) {
+      // Final fallback - create a temporary text area
+      const textArea = document.createElement('textarea');
+      textArea.value = fullShareText;
+      textArea.style.position = 'fixed';
+      textArea.style.left = '-999999px';
+      textArea.style.top = '-999999px';
+      document.body.appendChild(textArea);
+      textArea.focus();
+      textArea.select();
+      
       try {
-        await navigator.clipboard.writeText(`${shareText} - ${shareUrl}`);
+        document.execCommand('copy');
         toast({
-          title: "Copied to clipboard!",
-          description: "Share text copied to your clipboard",
+          title: "📋 Copied to clipboard!",
+          description: "Share text copied - you can paste it anywhere",
         });
-      } catch (error) {
+      } catch (execError) {
         toast({
-          title: "Unable to share",
-          description: "Sharing is not supported on this device",
+          title: "❌ Share failed",
+          description: "Unable to share or copy. Try selecting and copying manually.",
           variant: "destructive",
         });
+      } finally {
+        document.body.removeChild(textArea);
       }
     }
   };
