@@ -143,40 +143,29 @@ const PlaceCard = ({ place, onDirections, isFavorited, onFavoriteChange }: Place
   }, [place.id]);
 
   const handleShare = async () => {
+    console.log('Share button clicked'); // Debug log
+    
     const shareText = `${place.name} - ${place.type}${place.address ? ` at ${place.address}` : ''}`;
     const shareUrl = `https://www.google.com/maps/search/?api=1&query=${place.lat},${place.lon}`;
     const fullShareText = `${shareText}\n${shareUrl}`;
     
-    // Check if Web Share API is supported and available
-    if (navigator.share && navigator.canShare && navigator.canShare({ text: fullShareText })) {
-      try {
-        await navigator.share({
-          title: `Check out ${place.name}!`,
-          text: shareText,
-          url: shareUrl,
-        });
-        toast({
-          title: "✨ Shared successfully!",
-          description: "Thanks for sharing this place",
-        });
-        return;
-      } catch (error: any) {
-        // If user cancelled, don't show error
-        if (error.name === 'AbortError') {
-          return;
-        }
-      }
-    }
+    console.log('Share data:', { shareText, shareUrl, fullShareText }); // Debug log
     
-    // Fallback to clipboard
+    // Simple clipboard approach first
     try {
       await navigator.clipboard.writeText(fullShareText);
+      console.log('Clipboard write successful'); // Debug log
       toast({
         title: "📋 Copied to clipboard!",
         description: "Share text copied - you can paste it anywhere",
       });
+      return;
     } catch (clipboardError) {
-      // Final fallback - create a temporary text area
+      console.log('Clipboard failed, trying fallback:', clipboardError); // Debug log
+    }
+    
+    // Fallback method
+    try {
       const textArea = document.createElement('textarea');
       textArea.value = fullShareText;
       textArea.style.position = 'fixed';
@@ -186,21 +175,25 @@ const PlaceCard = ({ place, onDirections, isFavorited, onFavoriteChange }: Place
       textArea.focus();
       textArea.select();
       
-      try {
-        document.execCommand('copy');
+      const success = document.execCommand('copy');
+      document.body.removeChild(textArea);
+      
+      if (success) {
+        console.log('Fallback copy successful'); // Debug log
         toast({
           title: "📋 Copied to clipboard!",
           description: "Share text copied - you can paste it anywhere",
         });
-      } catch (execError) {
-        toast({
-          title: "❌ Share failed",
-          description: "Unable to share or copy. Try selecting and copying manually.",
-          variant: "destructive",
-        });
-      } finally {
-        document.body.removeChild(textArea);
+      } else {
+        throw new Error('execCommand failed');
       }
+    } catch (fallbackError) {
+      console.log('All copy methods failed:', fallbackError); // Debug log
+      toast({
+        title: "❌ Share failed",
+        description: "Unable to copy to clipboard. Please try again.",
+        variant: "destructive",
+      });
     }
   };
 
