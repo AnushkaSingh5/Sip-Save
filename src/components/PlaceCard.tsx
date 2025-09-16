@@ -107,27 +107,20 @@ const PlaceCard = ({ place, onDirections, isFavorited, onFavoriteChange }: Place
       
       // Multiple query variations to ensure uniqueness
       const queryVariations = [
-        `${place.type.toLowerCase()} interior design modern`,
-        `cozy ${place.type.toLowerCase()} atmosphere lighting`,
-        `elegant ${place.type.toLowerCase()} decor style`,
-        `vintage ${place.type.toLowerCase()} aesthetic furniture`,
-        `minimalist ${place.type.toLowerCase()} design clean`,
-        `coffee shop barista counter aesthetic`,
-        `restaurant dining room ambiance mood`,
-        `cafe seating area comfortable cozy`,
-        `food service beautiful interior design`,
-        `bistro elegant dining atmosphere`,
-        `modern ${place.type.toLowerCase()} sleek design`,
-        `rustic ${place.type.toLowerCase()} wooden interior`,
-        `contemporary ${place.type.toLowerCase()} stylish`,
-        `warm ${place.type.toLowerCase()} inviting space`,
-        `chic ${place.type.toLowerCase()} trendy decor`
+        `${place.type.toLowerCase()} interior design`,
+        `${place.type.toLowerCase()} atmosphere cozy`,
+        `${place.type.toLowerCase()} modern decor`,
+        `${place.type.toLowerCase()} vintage style`,
+        `${place.type.toLowerCase()} minimalist design`,
+        `coffee shop aesthetic`,
+        `restaurant ambiance lighting`,
+        `cafe seating area`,
+        `food service counter`,
+        `dining room elegant`
       ];
       
-      // Create more unique hash combining place ID, name, and coordinates
-      const locationHash = Math.abs(place.lat * 1000 + place.lon * 1000);
-      const combinedString = placeIdHash + nameHash + locationHash.toString();
-      const combinedHash = combinedString.split('').reduce((a, b) => {
+      // Use both place ID and name to create unique index
+      const combinedHash = (placeIdHash + nameHash).split('').reduce((a, b) => {
         a = ((a << 5) - a + b.charCodeAt(0)) & 0xffffffff;
         return a < 0 ? a * -2 : a;
       }, 0);
@@ -150,31 +143,32 @@ const PlaceCard = ({ place, onDirections, isFavorited, onFavoriteChange }: Place
   }, [place.id]);
 
   const handleShare = async () => {
-    const shareData = {
-      title: place.name,
-      text: `${place.name} - ${place.type}${place.address ? ` at ${place.address}` : ''}`,
-      url: `https://www.google.com/maps/search/?api=1&query=${place.lat},${place.lon}`
-    };
+    const shareText = `${place.name} - ${place.type}${place.address ? ` at ${place.address}` : ''}`;
+    const shareUrl = `https://www.google.com/maps/search/?api=1&query=${place.lat},${place.lon}`;
+    const fullShareText = `${shareText}\n${shareUrl}`;
     
-    // Try native Web Share API first
-    if (navigator.share && navigator.canShare && navigator.canShare(shareData)) {
+    // Check if Web Share API is supported and available
+    if (navigator.share && navigator.canShare && navigator.canShare({ text: fullShareText })) {
       try {
-        await navigator.share(shareData);
+        await navigator.share({
+          title: `Check out ${place.name}!`,
+          text: shareText,
+          url: shareUrl,
+        });
         toast({
-          title: "📤 Shared successfully!",
-          description: "Place shared using device options",
+          title: "✨ Shared successfully!",
+          description: "Thanks for sharing this place",
         });
         return;
       } catch (error: any) {
-        // User cancelled or error occurred, fall back to clipboard
+        // If user cancelled, don't show error
         if (error.name === 'AbortError') {
-          return; // User cancelled, don't show error
+          return;
         }
       }
     }
     
     // Fallback to clipboard
-    const fullShareText = `${shareData.text}\n${shareData.url}`;
     try {
       await navigator.clipboard.writeText(fullShareText);
       toast({
@@ -182,11 +176,31 @@ const PlaceCard = ({ place, onDirections, isFavorited, onFavoriteChange }: Place
         description: "Share text copied - you can paste it anywhere",
       });
     } catch (clipboardError) {
-      toast({
-        title: "❌ Share failed",
-        description: "Unable to share. Please try again.",
-        variant: "destructive",
-      });
+      // Final fallback - create a temporary text area
+      const textArea = document.createElement('textarea');
+      textArea.value = fullShareText;
+      textArea.style.position = 'fixed';
+      textArea.style.left = '-999999px';
+      textArea.style.top = '-999999px';
+      document.body.appendChild(textArea);
+      textArea.focus();
+      textArea.select();
+      
+      try {
+        document.execCommand('copy');
+        toast({
+          title: "📋 Copied to clipboard!",
+          description: "Share text copied - you can paste it anywhere",
+        });
+      } catch (execError) {
+        toast({
+          title: "❌ Share failed",
+          description: "Unable to share or copy. Try selecting and copying manually.",
+          variant: "destructive",
+        });
+      } finally {
+        document.body.removeChild(textArea);
+      }
     }
   };
 

@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Heart } from 'lucide-react';
-import { Card, CardContent } from '@/components/ui/card';
+import { Heart, Trash2, MapPin } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
-import PlaceCard from './PlaceCard';
 
 interface Favorite {
   id: string;
@@ -103,10 +103,6 @@ const FavoritesList = ({ onPlaceSelect, refresh }: FavoritesListProps) => {
     onPlaceSelect(place);
   };
 
-  const handleFavoriteChange = () => {
-    fetchFavorites();
-  };
-
   if (loading) {
     return (
       <div className="space-y-3">
@@ -147,7 +143,7 @@ const FavoritesList = ({ onPlaceSelect, refresh }: FavoritesListProps) => {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <div className="flex items-center gap-2 mb-4">
         <Heart className="h-5 w-5 text-primary fill-current animate-pulse-soft" />
         <h3 className="font-semibold text-primary">
@@ -155,37 +151,44 @@ const FavoritesList = ({ onPlaceSelect, refresh }: FavoritesListProps) => {
         </h3>
       </div>
 
-      <div className="space-y-3">
-        {favorites.map((favorite, index) => {
-          const place = {
-            id: favorite.place_id,
-            name: favorite.place_name,
-            type: favorite.place_type,
-            lat: favorite.latitude,
-            lon: favorite.longitude,
-            address: favorite.address,
-            tags: {
-              phone: favorite.phone,
-              website: favorite.website,
-            }
-          };
-          
-          return (
-            <div 
-              key={favorite.id} 
-              style={{ animationDelay: `${index * 100}ms` }} 
-              className="animate-fade-in"
-            >
-              <PlaceCard
-                place={place}
-                onDirections={(place) => onPlaceSelect(place)}
-                isFavorited={true}
-                onFavoriteChange={handleFavoriteChange}
-              />
+      {favorites.map((favorite, index) => (
+        <Card 
+          key={favorite.id} 
+          className="border-2 border-pink-200/50 bg-gradient-to-br from-card to-pink-50/30 hover:shadow-lg transition-all duration-200 hover:scale-[1.02] cursor-pointer animate-fade-in group"
+          style={{ animationDelay: `${index * 100}ms` }}
+          onClick={() => handlePlaceClick(favorite)}
+        >
+          <CardContent className="p-4">
+            <div className="flex items-start justify-between">
+              <div className="flex-1">
+                <h4 className="font-semibold text-primary group-hover:text-purple-600 transition-colors">
+                  {favorite.place_name}
+                </h4>
+                <p className="text-sm text-muted-foreground mb-1">
+                  {favorite.place_type}
+                </p>
+                {favorite.address && (
+                  <p className="text-xs text-muted-foreground flex items-center gap-1">
+                    <MapPin className="h-3 w-3" />
+                    {favorite.address}
+                  </p>
+                )}
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  removeFavorite(favorite.id, favorite.place_name);
+                }}
+                className="h-8 w-8 p-0 text-pink-500 hover:text-red-500 hover:bg-red-50"
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
             </div>
-          );
-        })}
-      </div>
+          </CardContent>
+        </Card>
+      ))}
     </div>
   );
 };
