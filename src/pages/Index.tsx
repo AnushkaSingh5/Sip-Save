@@ -395,9 +395,38 @@ const Index = () => {
       </header>
 
       <div className="container mx-auto px-6 py-6">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 min-h-[calc(100vh-200px)]">
-          {/* Places Grid */}
-          <div className="lg:col-span-2 space-y-6">
+        <div className="flex gap-6 min-h-[calc(100vh-200px)]">
+          {/* Sidebar - Favorites and Map */}
+          <div className="w-80 space-y-6 flex-shrink-0">
+            {/* Favorites */}
+            <div>
+              <FavoritesList 
+                onPlaceSelect={(place) => setSelectedPlace(place)}
+                refresh={favoritesRefresh}
+              />
+            </div>
+
+            {/* Map */}
+            <Card className="border-2 border-pink-200/50">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-lg">Interactive Map</CardTitle>
+              </CardHeader>
+              <CardContent className="p-0">
+                <div className="h-64 rounded-b-lg overflow-hidden">
+                  <CafeMap
+                    places={places}
+                    center={searchCenter}
+                    onPlaceSelect={setSelectedPlace}
+                    userLocation={userLocation}
+                    selectedPlace={selectedPlace}
+                  />
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Main Content - Places */}
+          <div className="flex-1 space-y-6">
             {places.length > 0 && (
               <div>
                 <div className="flex items-center gap-3 mb-6">
@@ -406,7 +435,7 @@ const Index = () => {
                     Found {places.length} Amazing Places
                   </h2>
                 </div>
-                <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
                   {places.map((place, index) => (
                     <div key={place.id} style={{ animationDelay: `${index * 100}ms` }} className="animate-fade-in">
                       <PlaceCard
@@ -430,35 +459,6 @@ const Index = () => {
                 <p className="text-muted-foreground">Enter a location and search to discover amazing cafes and restaurants!</p>
               </div>
             )}
-          </div>
-
-          {/* Sidebar - Map and Favorites */}
-          <div className="space-y-6">
-            {/* Map */}
-            <Card className="border-2 border-pink-200/50">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-lg">Interactive Map</CardTitle>
-              </CardHeader>
-              <CardContent className="p-0">
-                <div className="h-80 rounded-b-lg overflow-hidden">
-                  <CafeMap
-                    places={places}
-                    center={searchCenter}
-                    onPlaceSelect={setSelectedPlace}
-                    userLocation={userLocation}
-                    selectedPlace={selectedPlace}
-                  />
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Favorites */}
-            <div>
-              <FavoritesList 
-                onPlaceSelect={(place) => setSelectedPlace(place)}
-                refresh={favoritesRefresh}
-              />
-            </div>
           </div>
         </div>
 
