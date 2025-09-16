@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Heart, Trash2, MapPin } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
@@ -16,6 +16,9 @@ interface Favorite {
   longitude: number;
   phone?: string;
   website?: string;
+  cuisine?: string;
+  amenity?: string;
+  image?: string;
   created_at: string;
 }
 
@@ -98,7 +101,10 @@ const FavoritesList = ({ onPlaceSelect, refresh }: FavoritesListProps) => {
       tags: {
         phone: favorite.phone,
         website: favorite.website,
-      }
+      },
+      cuisine: favorite.cuisine,
+      amenity: favorite.amenity,
+      image: favorite.image,
     };
     onPlaceSelect(place);
   };
@@ -161,12 +167,23 @@ const FavoritesList = ({ onPlaceSelect, refresh }: FavoritesListProps) => {
           <CardContent className="p-4">
             <div className="flex items-start justify-between">
               <div className="flex-1">
+                {favorite.image && (
+                  <img 
+                    src={favorite.image} 
+                    alt={favorite.place_name} 
+                    className="w-full h-24 object-cover rounded-md mb-2" 
+                  />
+                )}
                 <h4 className="font-semibold text-primary group-hover:text-purple-600 transition-colors">
                   {favorite.place_name}
                 </h4>
-                <p className="text-sm text-muted-foreground mb-1">
-                  {favorite.place_type}
-                </p>
+                <div className="flex items-center gap-2 text-sm text-muted-foreground mb-1">
+                  <span>{favorite.place_type}</span>
+                  {favorite.cuisine && <span>• {favorite.cuisine}</span>}
+                </div>
+                {favorite.amenity && (
+                  <p className="text-xs text-muted-foreground mb-1">{favorite.amenity}</p>
+                )}
                 {favorite.address && (
                   <p className="text-xs text-muted-foreground flex items-center gap-1">
                     <MapPin className="h-3 w-3" />
@@ -194,3 +211,4 @@ const FavoritesList = ({ onPlaceSelect, refresh }: FavoritesListProps) => {
 };
 
 export default FavoritesList;
+

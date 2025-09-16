@@ -61,7 +61,7 @@ const Auth = () => {
             </div>
           </div>
           <CardTitle className="text-3xl font-bold bg-gradient-to-r from-primary to-purple-500 bg-clip-text text-transparent">
-            Pink Cafe Crawl
+            Sip & Save
           </CardTitle>
           <CardDescription className="text-lg text-muted-foreground">
             Discover the cutest cafes & restaurants ✨

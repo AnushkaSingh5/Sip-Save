@@ -320,7 +320,7 @@ const Index = () => {
               </div>
               <div>
                 <h1 className="text-xl font-bold bg-gradient-to-r from-primary to-purple-500 bg-clip-text text-transparent">
-                  Pink Cafe Crawl
+                  Sip & Save
                 </h1>
                 <p className="text-xs text-muted-foreground">
                   Hey {user.email?.split('@')[0]}! ✨

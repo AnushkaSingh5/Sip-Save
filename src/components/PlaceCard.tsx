@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
-import { getUnsplashImages } from '@/utils/unsplash';
+import { getUnsplashImagesForCafe } from '@/utils/unsplash'; // ✅ changed import
 
 interface Place {
   id: string | number;
@@ -75,6 +75,9 @@ const PlaceCard = ({ place, onDirections, isFavorited, onFavoriteChange }: Place
             longitude: place.lon,
             phone: place.tags?.phone || '',
             website: place.tags?.website || '',
+            cuisine: place.tags?.cuisine || '', // ✅ added
+            amenity: place.tags?.amenity || '', // ✅ added
+            image: placeImages[0] || '',        // ✅ added (first Unsplash image)
           });
 
         if (error) throw error;
@@ -98,37 +101,11 @@ const PlaceCard = ({ place, onDirections, isFavorited, onFavoriteChange }: Place
     }
   };
 
+  // ✅ New: fetch Unsplash images for each cafe using OSM data
   const fetchUnsplashImages = async () => {
     setLoading(true);
     try {
-      // Create unique search queries for each place using multiple approaches
-      const placeIdHash = place.id.toString();
-      const nameHash = place.name.toLowerCase().replace(/[^a-z0-9]/g, '');
-      
-      // Multiple query variations to ensure uniqueness
-      const queryVariations = [
-        `${place.type.toLowerCase()} interior design`,
-        `${place.type.toLowerCase()} atmosphere cozy`,
-        `${place.type.toLowerCase()} modern decor`,
-        `${place.type.toLowerCase()} vintage style`,
-        `${place.type.toLowerCase()} minimalist design`,
-        `coffee shop aesthetic`,
-        `restaurant ambiance lighting`,
-        `cafe seating area`,
-        `food service counter`,
-        `dining room elegant`
-      ];
-      
-      // Use both place ID and name to create unique index
-      const combinedHash = (placeIdHash + nameHash).split('').reduce((a, b) => {
-        a = ((a << 5) - a + b.charCodeAt(0)) & 0xffffffff;
-        return a < 0 ? a * -2 : a;
-      }, 0);
-      
-      const uniqueIndex = Math.abs(combinedHash) % queryVariations.length;
-      const selectedQuery = queryVariations[uniqueIndex];
-      
-      const images = await getUnsplashImages(selectedQuery, 3);
+      const images = await getUnsplashImagesForCafe(place); // fetch 3 unique images
       setPlaceImages(images);
     } catch (error) {
       console.error('Error fetching images:', error);
@@ -161,22 +138,17 @@ const PlaceCard = ({ place, onDirections, isFavorited, onFavoriteChange }: Place
         });
         return;
       } catch (error: any) {
-        // If user cancelled, don't show error
-        if (error.name === 'AbortError') {
-          return;
-        }
+        if (error.name === 'AbortError') return;
       }
     }
     
-    // Fallback to clipboard
     try {
       await navigator.clipboard.writeText(fullShareText);
       toast({
         title: "📋 Copied to clipboard!",
         description: "Share text copied - you can paste it anywhere",
       });
-    } catch (clipboardError) {
-      // Final fallback - create a temporary text area
+    } catch {
       const textArea = document.createElement('textarea');
       textArea.value = fullShareText;
       textArea.style.position = 'fixed';
@@ -185,22 +157,8 @@ const PlaceCard = ({ place, onDirections, isFavorited, onFavoriteChange }: Place
       document.body.appendChild(textArea);
       textArea.focus();
       textArea.select();
-      
-      try {
-        document.execCommand('copy');
-        toast({
-          title: "📋 Copied to clipboard!",
-          description: "Share text copied - you can paste it anywhere",
-        });
-      } catch (execError) {
-        toast({
-          title: "❌ Share failed",
-          description: "Unable to share or copy. Try selecting and copying manually.",
-          variant: "destructive",
-        });
-      } finally {
-        document.body.removeChild(textArea);
-      }
+      try { document.execCommand('copy'); } catch {}
+      document.body.removeChild(textArea);
     }
   };
 
@@ -312,7 +270,6 @@ const PlaceCard = ({ place, onDirections, isFavorited, onFavoriteChange }: Place
           </div>
         )}
 
-        {/* Enhanced Details Toggle */}
         <Button
           variant="ghost"
           size="sm"
@@ -389,3 +346,4 @@ const PlaceCard = ({ place, onDirections, isFavorited, onFavoriteChange }: Place
 };
 
 export default PlaceCard;
+

@@ -1,45 +1,68 @@
-// Unsplash API utility
-// To use Unsplash images, you need to:
-// 1. Create an account at https://unsplash.com/developers
-// 2. Create a new application to get your access key
-// 3. Add your access key to your environment variables or replace the placeholder below
+// src/lib/unsplash.ts
 
-const UNSPLASH_ACCESS_KEY = import.meta.env.VITE_UNSPLASH_ACCESS_KEY || 'demo-key';
+const UNSPLASH_ACCESS_KEY = import.meta.env.VITE_UNSPLASH_ACCESS_KEY;
 
-export const getUnsplashImages = async (query: string, count: number = 3) => {
-  // For demo purposes, return placeholder images if no API key is provided
-  if (UNSPLASH_ACCESS_KEY === 'demo-key') {
-    const placeholderImages = [
-      `https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=400&h=300&fit=crop&auto=format`,
-      `https://images.unsplash.com/photo-1559329007-40df8a9345d8?w=400&h=300&fit=crop&auto=format`,
-      `https://images.unsplash.com/photo-1521017432531-fbd92d768814?w=400&h=300&fit=crop&auto=format`,
-      `https://images.unsplash.com/photo-1445116572660-236099ec97a0?w=400&h=300&fit=crop&auto=format`,
-      `https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=400&h=300&fit=crop&auto=format`,
-      `https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=400&h=300&fit=crop&auto=format`
-    ];
-    
-    // Return random images from the placeholder set
-    const shuffled = placeholderImages.sort(() => 0.5 - Math.random());
-    return shuffled.slice(0, count);
+/**
+ * Fetch up to 3 unique Unsplash images for a given cafe.
+ * If no images are found, use random Unsplash images.
+ * If Unsplash fails, return a few generic cafe images.
+ */
+export async function getUnsplashImagesForCafe(cafe: any): Promise<string[]> {
+  if (!UNSPLASH_ACCESS_KEY) {
+    console.error("Unsplash access key is missing.");
+    return [];
   }
+
+  const GENERIC_CAFE_IMAGES = [
+    "https://images.unsplash.com/photo-1514933651103-005eec06c04b?q=80&w=1974&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
+    "https://images.unsplash.com/photo-1509042239860-f550ce710b93?crop=entropy&fit=crop&w=400&q=80",
+    "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?crop=entropy&fit=crop&w=400&q=80"
+  ];
 
   try {
-    const response = await fetch(`https://api.unsplash.com/search/photos?query=${encodeURIComponent(query)}&per_page=${count}&client_id=${UNSPLASH_ACCESS_KEY}`);
-    
-    if (!response.ok) {
-      throw new Error('Failed to fetch from Unsplash');
+    const queryParts: string[] = ["cafe", "coffee"];
+    if (cafe?.name) queryParts.push(cafe.name);
+    if (cafe?.cuisine) queryParts.push(cafe.cuisine);
+    if (cafe?.amenity) queryParts.push(cafe.amenity);
+
+    const query = queryParts.join(" ");
+
+    // 1️⃣ Try search query
+    let res = await fetch(
+      `https://api.unsplash.com/search/photos?query=${encodeURIComponent(
+        query
+      )}&per_page=10&client_id=${UNSPLASH_ACCESS_KEY}`
+    );
+
+    if (!res.ok) throw new Error("Unsplash search failed");
+
+    let data = await res.json();
+    let results = data.results || [];
+
+    // 2️⃣ If no results, use random images
+    if (results.length === 0) {
+      res = await fetch(
+        `https://api.unsplash.com/photos/random?query=cafe&count=3&client_id=${UNSPLASH_ACCESS_KEY}`
+      );
+      if (res.ok) {
+        const randomData = await res.json();
+        results = Array.isArray(randomData) ? randomData : [randomData];
+      }
     }
-    
-    const data = await response.json();
-    return data.results.map((img: any) => img.urls.small);
+
+    // 3️⃣ Extract unique URLs
+    const urlsSet = new Set<string>(
+      results.map((img: any) => img.urls?.small).filter(Boolean)
+    );
+    const uniqueImages: string[] = Array.from(urlsSet).slice(0, 3);
+
+    // 4️⃣ If still empty, use generic images
+    return uniqueImages.length > 0 ? uniqueImages : GENERIC_CAFE_IMAGES;
   } catch (error) {
-    console.warn('Failed to fetch Unsplash images, using fallback:', error);
-    // Fallback to placeholder images
-    const placeholderImages = [
-      `https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=400&h=300&fit=crop&auto=format`,
-      `https://images.unsplash.com/photo-1559329007-40df8a9345d8?w=400&h=300&fit=crop&auto=format`,
-      `https://images.unsplash.com/photo-1521017432531-fbd92d768814?w=400&h=300&fit=crop&auto=format`
-    ];
-    return placeholderImages.slice(0, count);
+    console.error("Error fetching Unsplash images:", error);
+    return GENERIC_CAFE_IMAGES;
   }
-};
+}
+
+
+
